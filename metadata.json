@@ -1,0 +1,6 @@
+{
+  "name": "AutoTube Studio",
+  "description": "Voice-to-video AI automation studio that scripts, edits, generates thumbnails & viral hashtags, and publishes directly to YouTube.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

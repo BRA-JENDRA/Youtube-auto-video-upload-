@@ -1,0 +1,146 @@
+{
+  "entities": {
+    "VideoProject": {
+      "title": "VideoProject",
+      "description": "AI-generated and edited YouTube video automation project owned by a signed-in creator.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning creator."
+        },
+        "topic": {
+          "type": "string",
+          "description": "Original spoken or typed topic prompt."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "hi", "hinglish"],
+          "description": "Narration and script language."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["9:16", "16:9"],
+          "description": "Video output aspect ratio."
+        },
+        "viralTitle": {
+          "type": "string",
+          "description": "Generated YouTube SEO video title."
+        },
+        "description": {
+          "type": "string",
+          "description": "YouTube description including hook and hashtags."
+        },
+        "viralHashtags": {
+          "type": "array",
+          "description": "Trending hashtags attached to the video."
+        },
+        "tags": {
+          "type": "array",
+          "description": "YouTube SEO keyword tags."
+        },
+        "thumbnailHeadline": {
+          "type": "string",
+          "description": "Bold overlay headline rendered on the thumbnail."
+        },
+        "thumbnailPrompt": {
+          "type": "string",
+          "description": "Visual prompt used to generate the custom thumbnail."
+        },
+        "thumbnailLocalPath": {
+          "type": "string",
+          "description": "Optional device-local path to generated thumbnail JPEG."
+        },
+        "renderedVideoPath": {
+          "type": "string",
+          "description": "Optional device-local path to rendered MP4 file."
+        },
+        "captionStyle": {
+          "type": "string",
+          "enum": ["NEON", "CLASSIC", "IMPACT"],
+          "description": "On-screen subtitle visual preset."
+        },
+        "captionsEnabled": {
+          "type": "boolean",
+          "description": "Whether kinetic subtitles are burned into the rendered MP4."
+        },
+        "voiceRate": {
+          "type": "number",
+          "description": "TTS voiceover playback speed multiplier."
+        },
+        "sceneCount": {
+          "type": "integer",
+          "description": "Number of storyboard scenes."
+        },
+        "totalDurationSec": {
+          "type": "integer",
+          "description": "Total duration of the edited video in seconds."
+        },
+        "scenes": {
+          "type": "array",
+          "description": "Ordered storyboard scenes with narration, caption, visual prompt, duration, and transition."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "RENDERED", "UPLOADED"],
+          "description": "Current pipeline state of the video project."
+        },
+        "youtubePrivacy": {
+          "type": "string",
+          "enum": ["private", "unlisted", "public"],
+          "description": "Target YouTube upload privacy visibility."
+        },
+        "youtubeVideoId": {
+          "type": "string",
+          "description": "Optional published YouTube video ID."
+        },
+        "youtubeVideoUrl": {
+          "type": "string",
+          "description": "Optional published YouTube watch URL."
+        },
+        "youtubeChannelTitle": {
+          "type": "string",
+          "description": "Optional YouTube channel display title used for upload."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when project was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when project was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "topic",
+        "language",
+        "aspectRatio",
+        "viralTitle",
+        "description",
+        "viralHashtags",
+        "tags",
+        "thumbnailHeadline",
+        "thumbnailPrompt",
+        "captionStyle",
+        "captionsEnabled",
+        "voiceRate",
+        "sceneCount",
+        "totalDurationSec",
+        "scenes",
+        "status",
+        "youtubePrivacy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/VideoProject" },
+      "description": "User-owned YouTube automation video projects and upload logs."
+    }
+  }
+}

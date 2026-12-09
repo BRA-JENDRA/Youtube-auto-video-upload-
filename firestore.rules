@@ -1,0 +1,116 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidProject(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 500 &&
+             data.language in ['en', 'hi', 'hinglish'] &&
+             data.aspectRatio in ['9:16', '16:9'] &&
+             data.viralTitle is string && data.viralTitle.size() >= 1 && data.viralTitle.size() <= 120 &&
+             data.description is string && data.description.size() <= 5000 &&
+             data.viralHashtags is list && data.viralHashtags.size() <= 20 &&
+             (data.viralHashtags.size() == 0 || data.viralHashtags[0] is string) &&
+             data.tags is list && data.tags.size() <= 30 &&
+             (data.tags.size() == 0 || data.tags[0] is string) &&
+             data.thumbnailHeadline is string && data.thumbnailHeadline.size() <= 60 &&
+             data.thumbnailPrompt is string && data.thumbnailPrompt.size() <= 1000 &&
+             (!('thumbnailLocalPath' in data) || (data.thumbnailLocalPath is string && data.thumbnailLocalPath.size() <= 500)) &&
+             (!('renderedVideoPath' in data) || (data.renderedVideoPath is string && data.renderedVideoPath.size() <= 500)) &&
+             data.captionStyle in ['NEON', 'CLASSIC', 'IMPACT'] &&
+             data.captionsEnabled is bool &&
+             data.voiceRate is number && data.voiceRate >= 0.5 && data.voiceRate <= 2.0 &&
+             data.sceneCount is int && data.sceneCount >= 1 && data.sceneCount <= 15 &&
+             data.totalDurationSec is int && data.totalDurationSec >= 1 && data.totalDurationSec <= 900 &&
+             data.scenes is list && data.scenes.size() >= 1 && data.scenes.size() <= 15 &&
+             data.scenes[0] is map &&
+             data.status in ['DRAFT', 'RENDERED', 'UPLOADED'] &&
+             data.youtubePrivacy in ['private', 'unlisted', 'public'] &&
+             (!('youtubeVideoId' in data) || (data.youtubeVideoId is string && data.youtubeVideoId.size() <= 64)) &&
+             (!('youtubeVideoUrl' in data) || (data.youtubeVideoUrl is string && data.youtubeVideoUrl.size() <= 300)) &&
+             (!('youtubeChannelTitle' in data) || (data.youtubeChannelTitle is string && data.youtubeChannelTitle.size() <= 120));
+    }
+
+    match /users/{userId}/projects/{projectId} {
+      allow get: if isOwner(userId) && isValidId(projectId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(projectId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'topic', 'language', 'aspectRatio', 'viralTitle',
+                         'description', 'viralHashtags', 'tags', 'thumbnailHeadline',
+                         'thumbnailPrompt', 'captionStyle', 'captionsEnabled',
+                         'voiceRate', 'sceneCount', 'totalDurationSec', 'scenes',
+                         'status', 'youtubePrivacy', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'topic', 'language', 'aspectRatio', 'viralTitle',
+                         'description', 'viralHashtags', 'tags', 'thumbnailHeadline',
+                         'thumbnailPrompt', 'thumbnailLocalPath', 'renderedVideoPath',
+                         'captionStyle', 'captionsEnabled', 'voiceRate', 'sceneCount',
+                         'totalDurationSec', 'scenes', 'status', 'youtubePrivacy',
+                         'youtubeVideoId', 'youtubeVideoUrl', 'youtubeChannelTitle',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidProject(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(projectId) &&
+                       existing().status != 'UPLOADED' &&
+                       isValidProject(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time && (
+                         // Action 1: Edit project timeline, metadata, thumbnail, or render status
+                         (incoming().status in ['DRAFT', 'RENDERED'] &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'topic', 'language', 'aspectRatio', 'viralTitle', 'description',
+                            'viralHashtags', 'tags', 'thumbnailHeadline', 'thumbnailPrompt',
+                            'thumbnailLocalPath', 'renderedVideoPath', 'captionStyle',
+                            'captionsEnabled', 'voiceRate', 'sceneCount', 'totalDurationSec',
+                            'scenes', 'status', 'youtubePrivacy', 'updatedAt'
+                          ])) ||
+                         // Action 2: Mark project as uploaded to YouTube (terminal state transition)
+                         (incoming().status == 'UPLOADED' &&
+                          incoming().youtubeVideoId is string && incoming().youtubeVideoId.size() >= 3 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'status', 'youtubePrivacy', 'youtubeVideoId', 'youtubeVideoUrl',
+                            'youtubeChannelTitle', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(projectId);
+    }
+  }
+}
