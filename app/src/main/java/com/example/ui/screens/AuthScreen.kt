@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.auth.handleLegacyGoogleSignInResult
 import com.example.auth.onGoogleSignInClicked
 
 @Composable
@@ -65,6 +68,27 @@ fun AuthScreen(
     val credentialManager = remember(context) { CredentialManager.create(context) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val legacySignInLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        handleLegacyGoogleSignInResult(
+            data = result.data,
+            scope = scope,
+            onAuthSuccess = {
+                isLoading = false
+                onAuthSuccess()
+            },
+            onAuthError = { msg ->
+                isLoading = false
+                errorMessage = msg
+            },
+            onAuthCancelled = {
+                isLoading = false
+                errorMessage = "Google Sign-In was cancelled. Make sure a Google account is signed in on this device."
+            }
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -196,7 +220,13 @@ fun AuthScreen(
                             errorMessage = msg
                         },
                         scope = scope,
-                        onAuthCancelled = { isLoading = false }
+                        onAuthCancelled = {
+                            isLoading = false
+                            errorMessage = "Sign-in was cancelled or blocked. Make sure a Google account is signed in on this device (or if using a Release APK, register its SHA-1 in Firebase)."
+                        },
+                        onLaunchLegacyFallback = { intent ->
+                            legacySignInLauncher.launch(intent)
+                        }
                     )
                 },
                 enabled = !isLoading,
