@@ -30,20 +30,62 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Create debug keystore
+      - name: Verify Firebase configuration
         run: |
-          keytool -genkeypair -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          if [ ! -f app/google-services.json ]; then
+            echo "::error::app/google-services.json is missing!"
+            exit 1
+          fi
+          echo "Found app/google-services.json"
+          python3 -c '
+          import json, sys
+          data = json.load(open("app/google-services.json"))
+          pkgs = [c["client_info"]["android_client_info"]["package_name"] for c in data.get("client", [])]
+          print("Configured package names:", pkgs)
+          if "com.aistudio.autotubestudio.kxmzqr" not in pkgs:
+              print("::error::com.aistudio.autotubestudio.kxmzqr missing from app/google-services.json")
+              sys.exit(1)
+          '
+
+      - name: Prepare debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "Using persistent debug keystore from DEBUG_KEYSTORE_BASE64 secret"
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
+          else
+            echo "::warning::DEBUG_KEYSTORE_BASE64 secret is not set; generating a temporary debug keystore. Google Sign-In requires this APK SHA-1 to be registered in Firebase Console."
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          echo "### APK Signing Fingerprints" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build APK
         run: gradle assembleDebug
+
+      - name: Verify generated Firebase resources
+        run: |
+          RES_FILE="$(find app/build/generated/res -path '*GoogleServices*' -name 'values.xml' -o -path '*google-services*' -name 'values.xml' | head -n 1)"
+          if [ -z "$RES_FILE" ] || [ ! -f "$RES_FILE" ]; then
+            echo "::error::Generated Firebase resources values.xml not found under app/build/generated/res"
+            find app/build/generated/res -maxdepth 5 || true
+            exit 1
+          fi
+          echo "Checking $RES_FILE"
+          grep -q 'name="google_app_id"' "$RES_FILE" || { echo "::error::google_app_id not generated"; exit 1; }
+          grep -q 'name="default_web_client_id"' "$RES_FILE" || { echo "::error::default_web_client_id not generated"; exit 1; }
+          echo "Verified google_app_id and default_web_client_id in $RES_FILE"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
